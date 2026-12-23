@@ -1,0 +1,33 @@
+name: Build ULTRON Portable EXE
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate App Icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "src-tauri/icons" | Out-Null
+          $icoHeader = [byte[]](0,0,1,0,1,0,16,16,0,0,1,0,32,0,104,4,0,0,22,0,0,0,40,0,0,0,16,0,0,0,32,0,0,0,1,0,32,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)
+          $icoPixels = New-Object byte[] 1088
+          for ($i = 0; $i -lt 1024; $i += 4) { $icoPixels[$i] = 38; $icoPixels[$i+1] = 38; $icoPixels[$i+2] = 220; $icoPixels[$i+3] = 255 }
+          [System.IO.File]::WriteAllBytes("src-tauri/icons/icon.ico", $icoHeader + $icoPixels)
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0.0" --locked
+      - name: Build Tauri App
+        run: cargo tauri build
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: ULTRON v1.0.${{ github.run_number }}
+          files: src-tauri/target/release/bundle/nsis/*.exe
